@@ -28,7 +28,8 @@ async function printPayload(db,job){const bill=await db.prepare('SELECT b.*,'+pr
 const preorderColumns='p.slot AS preorder_slot,p.pickup_code,p.pickup_date,p.channel AS preorder_channel,p.completed_at';
 function pickupDetails(body){
  const code=String(body.pickupCode||'').trim(),date=String(body.pickupDate||'').trim(),channel=body.channel||'phone';
- if(!/^[0-9]{3}$/.test(code))fail('取餐碼請輸入手機末三碼，包含開頭的 0。');
+ if(channel==='phone'&&!/^09[0-9]{8}$/.test(code))fail('請輸入 10 碼手機號碼。');
+ if(channel==='web'&&!/^[0-9]{3}$/.test(code))fail('請輸入 3 碼網路取餐碼，包含開頭的 0。');
  const stamp=/^\d{4}-\d{2}-\d{2}$/.test(date)?new Date(date+'T00:00:00Z'):new Date(NaN);
  if(!Number.isFinite(stamp.getTime())||stamp.toISOString().slice(0,10)!==date)fail('請選擇有效取餐日期。');
  if(!['phone','web'].includes(channel))fail('預購來源錯誤。');
