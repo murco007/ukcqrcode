@@ -166,7 +166,7 @@
   }
 
   header = function () {
-    return '<header class="app-header"><a class="brand" href="/"><img class="brand-logo" src="./brand-logo.svg?v=store-photos" alt="ET煙燻鹽水雞-東海店標誌"><div><strong>ET煙燻鹽水雞-東海店</strong><small>台中・東海店</small></div></a><div class="header-right">' +
+    return '<header class="app-header"><a class="brand" href="/"><img class="brand-logo" src="./brand-logo.svg?v=store-photos" alt="碗粿張標誌"><div><strong>碗粿張</strong><small>台中 北屯店</small></div></a><div class="header-right">' +
       (path === '/' ? '<div class="pickup-header-group">' + pickupMarkup() + '<small class="pickup-reminder">隨時注意取餐狀況，關閉重掃 QR Code</small></div>' : '<span class="subtle">餐車營運管理</span>' + connection() + '<button class="link-button" data-action="logout">登出</button>') +
       '</div></header>';
   };
