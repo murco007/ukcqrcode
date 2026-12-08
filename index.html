@@ -76,7 +76,7 @@ body.guest-ordering .modal{width:100%;min-width:0}
 
 .preorder-summary-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:14px}.preorder-slots .table-card{min-width:0}.preorder-slots .num{font-size:24px}@media(max-width:600px){.preorder-slots{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .page-title-row{display:flex;align-items:center;gap:16px;flex-wrap:wrap}.page-title-row .btn{flex-shrink:0}
-</style></head><body><div id="app"><div class="loading">碗粿張點餐系統準備中…</div></div><div id="modal"></div><div id="toast" role="status"></div>
+</style><style>.truck-order .serve-line .note{font-size:16px;line-height:1.55;overflow-wrap:anywhere}</style></head><body><div id="app"><div class="loading">碗粿張點餐系統準備中…</div></div><div id="modal"></div><div id="toast" role="status"></div>
 <script src="./cloud.js?v=20261124-5"></script><script src="./qr.js"></script><script>
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -190,6 +190,7 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape')closeModal()});
 window.__startTruckApp=()=>{load();setInterval(refresh,2500)};
 </script><script data-staff-fullscreen="v1">
 (function () {
+  if (window.EtSpp || window.AndroidHost) return;
   var button = null;
   function active() { return document.fullscreenElement || document.webkitFullscreenElement || document.webkitCurrentFullScreenElement; }
   function notify(text) {
@@ -258,7 +259,7 @@ window.__startTruckApp=()=>{load();setInterval(refresh,2500)};
   }, true);
   sync();
 })();
-</script><script src="./truck-mode.js?v=20261125-dining"></script><script>window.__startTruckApp();</script><script data-cloud-printing="v1">
+</script><script src="./truck-mode.js?v=ukc-et-operations-1"></script><script>window.__startTruckApp();</script><script data-cloud-printing="v1">
 (()=>{
  const escape=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
  const stamp=v=>v?new Date(v).toLocaleString('zh-TW',{timeZone:'Asia/Taipei',hour12:false}):'';
@@ -305,16 +306,16 @@ window.__startTruckApp=()=>{load();setInterval(refresh,2500)};
 
 (()=>{
  const core=CloudPrintCore,esc=core.escape;
- const prefsKey='ukcqrcode-web-print-v1';let device,iface,outEndpoint,busy=false,lastMessage='列印可用系統印表機；Windows 自動出單請先啟動並連接本機列印程式。',lastBill=sessionStorage.getItem('cloud-last-paid')||'';
+ const prefsKey='ukcqrcode-web-print-v1';let device,iface,outEndpoint,busy=false,lastMessage='列印可用系統印表機；Windows 自動出單請先啟動並連接本機列印程式。',lastBill=sessionStorage.getItem('ukcqrcode-last-paid')||'';
  let pref;try{pref=JSON.parse(localStorage.getItem(prefsKey)||'{}')}catch{pref={}}
- const owner=localStorage.getItem('cloud-print-owner')||Array.from(crypto.getRandomValues(new Uint8Array(16)),x=>x.toString(16).padStart(2,'0')).join('');localStorage.setItem('cloud-print-owner',owner);
+ const owner=localStorage.getItem('ukcqrcode-print-owner')||Array.from(crypto.getRandomValues(new Uint8Array(16)),x=>x.toString(16).padStart(2,'0')).join('');localStorage.setItem('ukcqrcode-print-owner',owner);
  const save=()=>localStorage.setItem(prefsKey,JSON.stringify(pref));
  const kind=()=>state.role==='kitchen'?'kitchen':state.role==='cashier'?'receipt':path==='/kitchen'?'kitchen':path==='/cashier'?'receipt':pref.work||'receipt';
- const printMode=()=>state.printQueueEnabled===false?'none':['all','kitchen','receipt'].includes(pref.printMode)?pref.printMode:'all';  const queueKinds=()=>{const selected=printMode()==='all'?['kitchen','kitchen_cashier','receipt']:printMode()==='kitchen'?['kitchen','kitchen_cashier']:printMode()==='receipt'?['receipt']:[];return state.role==='kitchen'?selected.filter(queueKind=>queueKind==='kitchen'):state.role==='cashier'?selected.filter(queueKind=>queueKind!=='kitchen'):selected;};
+ const printMode=()=>['all','kitchen','receipt'].includes(pref.printMode)?pref.printMode:'all';  const queueKinds=()=>{const selected=printMode()==='all'?['kitchen','kitchen_cashier','receipt']:printMode()==='kitchen'?['kitchen','kitchen_cashier']:printMode()==='receipt'?['receipt']:[];return state.role==='kitchen'?selected.filter(queueKind=>queueKind==='kitchen'):state.role==='cashier'?selected.filter(queueKind=>queueKind!=='kitchen'):selected;};
  const allowed=()=>state.role==='admin'||state.role===(kind()==='kitchen'?'kitchen':'cashier');
  function message(s){lastMessage=s;const t=document.getElementById('cp-status');if(t)t.textContent=s;}
  async function call(url,body){const r=await cloudFetch(url,{method:body?'POST':'GET',headers:body?{'Content-Type':'application/json'}:{},body:body?JSON.stringify(body):undefined});const j=await r.json();if(!r.ok)throw Error(j.error||'列印連線失敗');return j;}
- const originalFetch=cloudFetch;cloudFetch=async function(url,options){const r=await originalFetch(url,options);if(url==='/api/checkout'&&r.ok){try{lastBill=JSON.parse(options.body).billId;sessionStorage.setItem('cloud-last-paid',lastBill);decorate();if(path==='/cashier'&&pref.auto)setTimeout(()=>poll(),0);}catch{}}if(url==='/api/logout'){pref.auto=false;save();document.getElementById('cp-overlay')?.remove();document.body.classList.remove('cp-printing');}return r;};
+ const originalFetch=cloudFetch;cloudFetch=async function(url,options){const r=await originalFetch(url,options);if(url==='/api/checkout'&&r.ok){try{lastBill=JSON.parse(options.body).billId;sessionStorage.setItem('ukcqrcode-last-paid',lastBill);decorate();if(path==='/cashier'&&pref.auto)setTimeout(()=>poll(),0);}catch{}}if(url==='/api/logout'){pref.auto=false;save();document.getElementById('cp-overlay')?.remove();document.body.classList.remove('cp-printing');}return r;};
  function style(){if(document.getElementById('cp-style'))return;const el=document.createElement('style');el.id='cp-style';el.textContent=`
  .cp-controls{padding:16px;margin:0 0 20px;border:1px solid #d9e4dd;border-radius:12px;background:#fff}.cp-controls .actions{display:flex;gap:10px;flex-wrap:wrap;align-items:center}.cp-controls label{display:flex;align-items:center;gap:6px}.cp-status{font-size:14px;color:#50675b;margin-top:9px}.cp-overlay{position:fixed;inset:0;background:#f7f8f5;z-index:9999;overflow:auto;padding:18px}.cp-top{max-width:800px;margin:0 auto 20px;display:flex;gap:10px;flex-wrap:wrap}.cp-paper{width:72mm;max-width:100%;margin:auto;background:#fff;padding:4mm;color:#000;font:16px/1.5 sans-serif;overflow-wrap:anywhere;white-space:pre-wrap}.cp-heading{font-size:20px;font-weight:bold;text-align:center}.cp-ticket{font-size:28px;line-height:1.25;margin:5px 0}.cp-history{max-width:850px;margin:auto;background:white;padding:18px}.cp-history section{padding:12px 0;border-bottom:1px solid #ddd}.cp-history button{margin:5px}
  @media print{body.cp-printing{background:#fff!important}body.cp-printing>*:not(#cp-overlay){display:none!important}body.cp-printing #cp-overlay{display:block!important;position:static!important;padding:0!important;overflow:visible!important;background:#fff!important}body.cp-printing .cp-top{display:none!important}body.cp-printing .cp-paper{display:block!important;box-shadow:none!important;width:var(--cp-width,72mm);padding:0!important;margin:0!important;max-width:100%!important}body.cp-printing .cp-paper div{break-inside:avoid}@page{margin:4mm}}
@@ -464,7 +465,7 @@ window.__startTruckApp=()=>{load();setInterval(refresh,2500)};
   if(!bridgeToken)throw Error('請先連接 Windows USB 印表機。');
   const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),route==='/status'?10000:45000);
   try{
-   const result=await fetch('http://127.0.0.1:17888'+route,{method:body?'POST':'GET',mode:'cors',credentials:'omit',targetAddressSpace:'loopback',signal:controller.signal,headers:{'X-ukcqrcode-Token':bridgeToken,...(body?{'Content-Type':'application/json'}:{})},...(body?{body:JSON.stringify(body)}:{})});
+   const result=await fetch('http://127.0.0.1:17889'+route,{method:body?'POST':'GET',mode:'cors',credentials:'omit',targetAddressSpace:'loopback',signal:controller.signal,headers:{'X-ukcqrcode-Token':bridgeToken,...(body?{'Content-Type':'application/json'}:{})},...(body?{body:JSON.stringify(body)}:{})});
    const value=await result.json();if(!result.ok)throw Error(value.error||'Windows 列印連線失敗');return value;
   }catch(error){if(error instanceof TypeError||error.name==='AbortError')throw Error('無法連接本機列印程式。請先啟動 windows-print-bridge.ps1，並允許 Chrome 存取本機／區域網路。');throw error;}
   finally{clearTimeout(timer);}
@@ -567,7 +568,7 @@ window.__startTruckApp=()=>{load();setInterval(refresh,2500)};
   }finally{connecting=false;}
  }
  async function send(job){if(!device?.opened)throw Error('請先連接 USB 印表機');const write=async bytes=>{for(let p=0;p<bytes.length;){const chunk=bytes.slice(p,p+4096),r=await device.transferOut(outEndpoint,chunk);if(r.status!=='ok'||!r.bytesWritten)throw Error('USB 傳送中斷，請確認紙本後補印');p+=r.bytesWritten;}};await write(new Uint8Array([27,64]));for(const band of core.bands(job,pref.narrow?384:576))await write(band);await write(new Uint8Array([27,100,4]));if(pref.cut!==false)await write(new Uint8Array([29,86,66,0]));}
- async function poll(){if(busy||connecting||!pref.auto||printMode()==='none'||!allowed()||!ready()||!['/kitchen','/cashier','/printing','/preorders'].includes(path))return;busy=true;try{
+ async function poll(){if(busy||connecting||!pref.auto||state.printQueueEnabled===false||printMode()==='none'||!allowed()||!ready()||!['/kitchen','/cashier','/printing','/preorders'].includes(path))return;busy=true;try{
   if(pref.ack){await call('/api/print/result',pref.ack);delete pref.ack;save();}
   const pending=[];
   const queueErrors=[];
@@ -586,7 +587,8 @@ window.__startTruckApp=()=>{load();setInterval(refresh,2500)};
   let job;try{job=await call('/api/print/claim',{id:pending[0].id,owner})}catch(e){message(e.message);return;}let ok=false,detail='';try{await sendConfigured(job);ok=true;detail='已送至印表機，請確認紙本';}catch(e){detail=e.message;pref.auto=false;save();}
   pref.ack={id:job.id,owner,status:ok?'sent':'failed',detail};save();await call('/api/print/result',pref.ack);delete pref.ack;save();message(queueStatus?detail+'。'+queueStatus:detail);
  }catch(e){message('列印連線：'+e.message)}finally{busy=false;}}
- function decorate(){if(!state.role){closePreview();pref.auto=false;save();return;}if(path==='/')return;const main=document.querySelector('.admin-main');if(!main)return;
+ let autoConfirmPath='';
+ function decorate(){if(autoConfirmPath!==path||!state.role)autoConfirmPath='';if(!state.role){closePreview();pref.auto=false;save();return;}if(path==='/')return;const main=document.querySelector('.admin-main');if(!main)return;
   const settingsPage=path==='/printing';
   if(path==='/kitchen'||path==='/cashier'){const work=path==='/kitchen'?'kitchen':'receipt';if(pref.work!==work){pref.work=work;save();}}
   let p=document.getElementById('cp-controls');if(!p){p=document.createElement('section');p.id='cp-controls';p.className='cp-controls';
@@ -594,8 +596,28 @@ window.__startTruckApp=()=>{load();setInterval(refresh,2500)};
    if(settingsPage){
     p.innerHTML=platformSettings()+'<div class="actions"><label>自動列印內容 <select id="cp-print-mode"><option value="none">不列印單據（全店）</option><option value="all">列印所有單據</option><option value="kitchen">只列印廚房單</option><option value="receipt">只列印結帳單</option></select></label><strong>紙張與測試</strong><button class="btn small secondary" id="cp-test" type="button">測試列印</button><label><input type="checkbox" id="cp-narrow">58 mm 紙</label><label><input type="checkbox" id="cp-cut">自動切紙</label>'+(windowsPC?'<a class="btn small secondary" id="cp-download" href="./windows-print-bridge.ps1" download="windows-print-bridge.ps1">下載 Windows 列印程式</a>':'')+'<span id="cp-last"></span></div><div class="cp-status" id="cp-status" role="status" aria-live="polite"></div><small>USB／藍牙連接成功並測試出紙後，再回廚房或前台啟用「訂單(結帳)自動列印」。請保持網頁開啟。系統列印／AirPrint 需手動確認。</small>';
     document.getElementById('cp-settings-host').appendChild(p);
+    if(state.role==='admin'){
+     const controls=document.createElement('div');
+     controls.className='actions';
+     controls.innerHTML='<button type="button" class="btn small secondary" data-clear-queue>清空待印佇列</button><div hidden data-clear-confirm><p>取消全店目前尚未送出的待印單？新訂單仍會加入佇列。</p><button type="button" class="btn small secondary" data-clear-cancel>返回</button> <button type="button" class="btn small danger" data-clear-submit>確認清空</button></div>';
+     p.querySelector('#cp-status').before(controls);
+     const confirmation=controls.querySelector('[data-clear-confirm]');
+     const submit=controls.querySelector('[data-clear-submit]');
+     controls.querySelector('[data-clear-queue]').onclick=()=>{confirmation.hidden=false;};
+     controls.querySelector('[data-clear-cancel]').onclick=()=>{if(!submit.disabled)confirmation.hidden=true;};
+     submit.onclick=async()=>{
+      if(busy||connecting){message('請等待目前列印或連線完成。');return;}
+      busy=true;submit.disabled=true;
+      try{
+       const result=await call('/api/print/clear',{});
+       confirmation.hidden=true;
+       message('已取消 '+result.cancelled+' 筆待印單。');
+      }catch(error){message('無法清空待印佇列：'+error.message);}
+      finally{busy=false;submit.disabled=false;}
+     };
+    }
     const modeSelect=p.querySelector('#cp-print-mode');
-    modeSelect.value=printMode();
+    modeSelect.value=state.printQueueEnabled===false?'none':printMode();
     modeSelect.options[0].disabled=state.role!=='admin';
     modeSelect.disabled=state.printQueueEnabled===false&&state.role!=='admin';
     if(state.printQueueEnabled===false)message('全店已停止建立列印工作。');
@@ -658,10 +680,25 @@ window.__startTruckApp=()=>{load();setInterval(refresh,2500)};
     try{await sendConfigured(job);message('測試資料已傳送，請確認紙本。');}catch(error){message('測試列印失敗：'+error.message);}finally{busy=false;button.disabled=false;}
    });
 
-p.querySelector('#cp-auto')?.addEventListener('change',e=>{if(e.target.checked&&printMode()==='none'){e.target.checked=false;message('目前設定為不列印單據，請先在列印設定選擇列印內容。');return;}if(e.target.checked&&!['/kitchen','/cashier','/preorders'].includes(path)){e.target.checked=false;message('請在廚房出餐或前台結帳頁啟用');return;}if(e.target.checked&&mode()==='system'){e.target.checked=false;pref.auto=false;save();toast('系統列印／AirPrint 需手動確認，不能啟用自動列印。');return;}if(e.target.checked&&!ready()){e.target.checked=false;message('請先到左側「列印設定」連接印表機。');toast('請先到「列印設定」連接印表機，再啟用自動列印。');return;}if(e.target.checked&&!confirm('啟用後會列印此工作台尚未處理的待列印工作（包含較早的待印單）。請確認只在一台裝置啟用。')){e.target.checked=false;return;}pref.auto=e.target.checked;save();poll()});
+p.querySelector('#cp-auto')?.addEventListener('change',async e=>{if(e.target.checked&&printMode()==='none'){e.target.checked=false;message('請先在列印設定選擇列印內容。');return;}if(e.target.checked&&!['/kitchen','/cashier','/preorders'].includes(path)){e.target.checked=false;message('請在廚房出餐或前台結帳頁啟用');return;}if(e.target.checked&&mode()==='system'){e.target.checked=false;pref.auto=false;save();toast('系統列印／AirPrint 需手動確認，不能啟用自動列印。');return;}if(e.target.checked&&!ready()){e.target.checked=false;message('請先到左側「列印設定」連接印表機。');toast('請先到「列印設定」連接印表機，再啟用自動列印。');return;}if(!e.target.checked){pref.auto=false;save();try{state.printQueueEnabled=(await call('/api/print/auto',{enabled:false})).enabled;decorate();message('已停止自動列印。');}catch(error){message(error.message);}return;}
+e.target.checked=false;
+autoConfirmPath=path;decorate();});
    for(const [id,key,def] of [['cp-narrow','narrow',false],['cp-cut','cut',true]]){const b=p.querySelector('#'+id);if(b){b.checked=pref[key]??def;b.onchange=()=>{pref[key]=b.checked;save()}}}p.querySelector('#cp-history')?.addEventListener('click',history);
   }
   if(settingsPage){if(windowsPC&&mode()==='windows')ensureWindowsPair();syncPlatformSettings(p);}
+  let confirmation=p.querySelector('#cp-confirm-auto');
+  if(autoConfirmPath===path&&path&&!confirmation){
+   confirmation=document.createElement('div');
+   confirmation.id='cp-confirm-auto';
+   confirmation.innerHTML='<p>啟用全店自動出單。請只在一台裝置啟用。</p><div class="actions"><button type="button" class="btn secondary" data-cancel-auto>取消</button><button type="button" class="btn" data-enable-auto>啟用自動列印</button></div>';
+   p.appendChild(confirmation);
+   confirmation.querySelector('[data-cancel-auto]').onclick=()=>{autoConfirmPath='';confirmation.remove();};
+   confirmation.querySelector('[data-enable-auto]').onclick=async()=>{
+    autoConfirmPath='';confirmation.remove();
+    if(!state.role||!allowed()||!ready()||printMode()==='none'||!['/kitchen','/cashier','/preorders'].includes(path)){message('請確認印表機連線、列印內容及工作台權限，再啟用自動列印。');return;}
+    try{state.printQueueEnabled=(await call('/api/print/auto',{enabled:true})).enabled;pref.auto=true;save();decorate();message('自動列印已啟用。');poll();}catch(error){message(error.message);}
+   };
+  }else if(!autoConfirmPath&&confirmation){confirmation.remove();}
   const auto=p.querySelector('#cp-auto');if(auto)auto.checked=!!pref.auto;const connectionButton=p.querySelector('#cp-connect');if(connectionButton&&windowsPC){const label=bridgeReady?'Windows USB 已連接':'連接 USB 印表機（Windows）';if(connectionButton.textContent!==label)connectionButton.textContent=label;}const stat=p.querySelector('#cp-status');if(stat&&stat.textContent!==lastMessage)stat.textContent=lastMessage;
   if(settingsPage&&lastBill&&kind()==='receipt'){const slot=p.querySelector('#cp-last');if(!slot.firstChild){const b=document.createElement('button');b.className='btn small secondary';b.textContent='列印最近結帳清單';b.onclick=()=>preview(lastBill,'receipt');slot.appendChild(b)}}
   document.querySelectorAll('[data-pre-print]').forEach(button=>{button.onclick=()=>preview(button.dataset.prePrint,button.dataset.preKind);});
@@ -677,6 +714,7 @@ p.querySelector('#cp-auto')?.addEventListener('change',e=>{if(e.target.checked&&
  function enter(){
   var root=document.documentElement;
   if(document.fullscreenElement||document.webkitFullscreenElement||document.webkitCurrentFullScreenElement)return;
+  if (window.EtSpp || window.AndroidHost) return;
   var method=root.requestFullscreen||root.webkitRequestFullscreen||root.webkitRequestFullScreen;
   if(!method)return;
   try{var result=method.call(root);if(result&&typeof result.catch==='function')result.catch(function(){toast('瀏覽器未允許全螢幕，仍可正常操作工作台。');});}catch(error){toast('無法進入全螢幕，請使用全螢幕按鈕。');}

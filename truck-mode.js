@@ -31,6 +31,8 @@
   let latestTicket = 0;
   let latestRequestId = '';
   let readyForPickup = false;
+  let paymentStatus = '';
+  const alertedTickets = new Set();
 
   function clearOldTickets() {
     const date = today();
@@ -39,7 +41,7 @@
       latestDate = date;
       latestTicket = 0;
       latestRequestId = '';
-      readyForPickup = false;
+      readyForPickup = false; paymentStatus = '';
     }
     try {
       for (let i = localStorage.length - 1; i >= 0; i--) {
@@ -55,18 +57,20 @@
   function loadTicket() {
     try {
       const raw = localStorage.getItem(clearOldTickets());
-      if (!raw) { latestTicket = 0; latestRequestId = ''; readyForPickup = false; return; }
+      if (!raw) { latestTicket = 0; latestRequestId = ''; readyForPickup = false; paymentStatus = ''; return; }
       const value = JSON.parse(raw);
       if (value && typeof value === 'object') {
         latestTicket = Number(value.serial) || 0;
         latestRequestId = typeof value.requestId === 'string' ? value.requestId : '';
         readyForPickup = value.ready === true;
+        paymentStatus = readyForPickup || value.paymentStatus === 'paid' ? 'paid' : value.paymentStatus === 'open' ? 'open' : '';
+        if (latestRequestId && (value.notified === true || readyForPickup)) alertedTickets.add(latestRequestId);
       } else {
         latestTicket = Number(value) || 0;
         latestRequestId = '';
-        readyForPickup = false;
+        readyForPickup = false; paymentStatus = '';
       }
-    } catch { latestTicket = 0; latestRequestId = ''; readyForPickup = false; }
+    } catch { latestTicket = 0; latestRequestId = ''; readyForPickup = false; paymentStatus = ''; }
   }
   loadTicket();
 
@@ -76,31 +80,80 @@
     latestTicket = serial;
     latestRequestId = requestId;
     readyForPickup = false;
-    try { localStorage.setItem(key, JSON.stringify({serial, requestId, ready:false, day:latestDate})); } catch {}
+    paymentStatus = 'open';
+    try { localStorage.setItem(key, JSON.stringify({serial, requestId, ready:false, paymentStatus, day:latestDate})); } catch {}
   }
 
   function savedTicket() { loadTicket(); return latestTicket; }
+  function pickupDisplayState() { return [latestTicket,paymentStatus,readyForPickup].join(':'); }
   function pickupMarkup() {
     const serial = savedTicket();
-    const stateText = serial ? (readyForPickup ? '可取餐' : '製作中') : '送單後顯示';
-    return '<div class="pickup-display ' + (readyForPickup ? 'pickup-ready' : '') + '" aria-live="polite"><span>你的單號</span><strong>' + (serial ? String(serial).padStart(4, '0') : '—') + '</strong><small>' + stateText + '</small></div>';
+    const stateText = !serial ? '送單後顯示' : readyForPickup ? '可取餐' :
+      paymentStatus === 'paid' ? '製作中' : paymentStatus === 'open' ? '待付款' : '查詢中';
+    const payment = !serial ? '' : paymentStatus === 'paid' ? '已結帳' :
+      paymentStatus === 'open' ? '未結帳・請先至櫃檯結帳' : '結帳狀態查詢中';
+    return '<div class="pickup-display ' + (readyForPickup ? 'pickup-ready' : '') + '" data-ticket-state="' + pickupDisplayState() + '" aria-live="polite"><span>你的單號</span><strong>' + (serial ? String(serial).padStart(4, '0') : '—') + '</strong><small>' + stateText + '</small>' + (payment ? '<span class="pickup-payment'+(paymentStatus === 'paid' ? ' paid' : '')+'">'+payment+'</span>' : '') + '</div>';
   }
   function updatePickupMarkup() {
     const current = document.querySelector('.pickup-display');
     if (current) current.outerHTML = pickupMarkup();
   }
-  async function refreshPickupStatus() {
-    const serial = savedTicket();
-    if (!serial || !/^[a-zA-Z0-9-]{16,64}$/.test(latestRequestId)) return;
+  let pickupAudio;
+  let pickupSound;
+
+  document.addEventListener('click', event => {
+    if (!event.isTrusted || path !== '/') return;
+    const Audio = window.AudioContext || window.webkitAudioContext;
+    if (!Audio) return;
     try {
-      const result = await api('/api/order/status?requestId=' + encodeURIComponent(latestRequestId));
+      pickupAudio ??= new Audio();
+      if (pickupAudio.state !== 'running') pickupAudio.resume().catch(() => {});
+    } catch {}
+  }, true);
+
+  async function alertPickupReady(requestId) {
+    try { navigator.vibrate?.([180, 100, 180]); } catch {}
+    if (pickupAudio?.state !== 'running') return;
+    try {
+      pickupSound ??= fetch(new URL('Ring10.wav', rootUrl)).then(response => {
+        if (!response.ok) throw Error('Pickup sound unavailable');
+        return response.arrayBuffer();
+      }).then(bytes => pickupAudio.decodeAudioData(bytes))
+        .catch(error => { pickupSound = null; throw error; });
+      const buffer = await pickupSound;
+      if (path !== '/' || latestRequestId !== requestId || !readyForPickup || pickupAudio.state !== 'running') return;
+      const source = pickupAudio.createBufferSource();
+      source.buffer = buffer;
+      source.connect(pickupAudio.destination);
+      source.start();
+    } catch {}
+  }
+
+  async function refreshPickupStatus() {
+    const serial = savedTicket(), requestId = latestRequestId;
+    if (!serial || !/^[a-zA-Z0-9-]{16,64}$/.test(requestId)) return;
+    try {
+      const result = await api('/api/order/status?requestId=' + encodeURIComponent(requestId));
+      savedTicket();
+      if (path !== '/' || requestId !== latestRequestId) return;
       const nextSerial = Number(result.serial), nextReady = result.ready === true;
-      if (nextSerial !== latestTicket || nextReady !== readyForPickup) {
-        latestTicket = nextSerial;
-        readyForPickup = nextReady;
-        localStorage.setItem(clearOldTickets(), JSON.stringify({serial:latestTicket,requestId:latestRequestId,ready:readyForPickup,day:latestDate}));
-        updatePickupMarkup();
+      if (!Number.isSafeInteger(nextSerial) || nextSerial < 1) return;
+      const nextPayment = nextReady || result.status === 'paid' ? 'paid' : result.status === 'open' ? 'open' : paymentStatus;
+      if (nextSerial === latestTicket && nextReady === readyForPickup && nextPayment === paymentStatus) {
+        const current = document.querySelector('.pickup-display');
+        if (current && current.dataset.ticketState !== pickupDisplayState()) updatePickupMarkup();
+        return;
       }
+      const notify = nextReady && !readyForPickup && !alertedTickets.has(requestId);
+      if (nextReady) alertedTickets.add(requestId);
+      latestTicket = nextSerial;
+      readyForPickup = nextReady;
+      paymentStatus = nextPayment;
+      try {
+        localStorage.setItem(clearOldTickets(), JSON.stringify({serial:nextSerial,requestId,ready:nextReady,paymentStatus:nextPayment,notified:alertedTickets.has(requestId),day:latestDate}));
+      } catch {}
+      updatePickupMarkup();
+      if (notify) void alertPickupReady(requestId);
     } catch {}
   }
 
@@ -113,12 +166,12 @@
   }
 
   header = function () {
-    return '<header class="app-header"><a class="brand" href="/"><img class="brand-logo" src="./brand-logo.svg" alt="碗粿張標誌"><div><strong>碗粿張</strong><small>北屯昌平・傳統古早味</small></div></a><div class="header-right">' +
+    return '<header class="app-header"><a class="brand" href="/"><img class="brand-logo" src="./brand-logo.svg?v=store-photos" alt="ET煙燻鹽水雞-東海店標誌"><div><strong>ET煙燻鹽水雞-東海店</strong><small>台中・東海店</small></div></a><div class="header-right">' +
       (path === '/' ? '<div class="pickup-header-group">' + pickupMarkup() + '<small class="pickup-reminder">隨時注意取餐狀況，關閉重掃 QR Code</small></div>' : '<span class="subtle">餐車營運管理</span>' + connection() + '<button class="link-button" data-action="logout">登出</button>') +
       '</div></header>';
   };
 
-  billTitle = b => b.preorder_channel === 'phone' ? '電話預購' : b.preorder_channel === 'web' ? '網路預購' : '取餐號碼 ' + String(b.serial ?? b.id ?? '').padStart(4, '0') + ' · ' + diningLabel(b);
+  billTitle = b => b.preorder_channel === 'phone' ? '電話預購' : b.preorder_channel === 'web' ? '網路預購' : '取餐號碼 ' + String(b.pickup_serial ?? b.serial ?? b.id ?? '').padStart(4, '0') + ' · ' + diningLabel(b);
 
   let diningMode = '';
   let diningTable = '';
@@ -210,11 +263,98 @@
       '<button class="btn small danger" data-truck-delete="' + esc(order.id) + '">移除訂單</button></div></article>';
   }
 
+  const orderAlerts = new Map();
+  let orderAudio;
+
+  function scanOrderAlerts(board, rows, silent = false) {
+    const seen = orderAlerts.get(board) || new Set();
+    const initialized = orderAlerts.has(board);
+    let hasNew = false;
+    for (const order of grouped(rows)) {
+      if (board === '/kitchen' && order.status !== 'paid' && order.preorder_channel !== 'phone') continue;
+      if (initialized && !seen.has(order.id) && order.lines.some(line => !Number(line.served))) hasNew = true;
+      seen.add(order.id);
+    }
+    orderAlerts.set(board, seen);
+    if (hasNew && !silent) playOrderDing();
+  }
+  window.seedOrderAlerts = (board, rows) => scanOrderAlerts(board, rows, true);
+
+  const audioPreferenceKey = 'ukcqrcode-order-sound';
+  let orderSoundEnabled = readOrderSoundPreference();
+  let orderSoundBuffer;
+  let playingOrderSound;
+
+  function readOrderSoundPreference() {
+    try { return localStorage.getItem(audioPreferenceKey) === 'on'; }
+    catch { return false; }
+  }
+
+  function orderSoundLabel() {
+    return orderSoundEnabled ? '提示音：開' : '提示音：關';
+  }
+
+  function stopOrderSound() {
+    if (!playingOrderSound) return;
+    playingOrderSound.stop();
+    playingOrderSound = null;
+  }
+
+  async function playOrderDing() {
+    if (!orderSoundEnabled || orderAudio?.state !== 'running') return;
+    try {
+      if (!orderSoundBuffer) {
+        orderSoundBuffer = fetch(new URL('Ring06.wav', rootUrl))
+          .then(response => {
+            if (!response.ok) throw Error('Ring06 unavailable');
+            return response.arrayBuffer();
+          })
+          .then(bytes => orderAudio.decodeAudioData(bytes))
+          .catch(error => { orderSoundBuffer = null; throw error; });
+      }
+      const buffer = await orderSoundBuffer;
+      if (!orderSoundEnabled || orderAudio.state !== 'running' || !['/cashier','/kitchen'].includes(path)) return;
+      stopOrderSound();
+      const source = orderAudio.createBufferSource();
+      source.buffer = buffer;
+      source.connect(orderAudio.destination);
+      source.onended = () => { if (playingOrderSound === source) playingOrderSound = null; };
+      playingOrderSound = source;
+      source.start();
+    } catch {
+      if (orderSoundEnabled) toast('目前無法播放提示音。');
+    }
+  }
+
+  document.addEventListener('click', async event => {
+    if (!event.isTrusted || !['/cashier','/kitchen'].includes(path)) return;
+    const toggle = event.target.closest('[data-order-audio]');
+    if (toggle) {
+      orderSoundEnabled = !orderSoundEnabled;
+      try { localStorage.setItem(audioPreferenceKey, orderSoundEnabled ? 'on' : 'off'); } catch {}
+      toggle.textContent = orderSoundLabel();
+      toggle.setAttribute('aria-pressed', String(orderSoundEnabled));
+    }
+    if (!orderSoundEnabled) {
+      stopOrderSound();
+      return;
+    }
+    if (orderAudio?.state === 'running' && !toggle) return;
+    try {
+      const Audio = window.AudioContext || window.webkitAudioContext;
+      if (!orderAudio) orderAudio = new Audio();
+      if (orderAudio.state !== 'running') await orderAudio.resume();
+      if (toggle) await playOrderDing();
+    } catch {
+      if (toggle && orderSoundEnabled) toast('目前無法播放提示音。');
+    }
+  }, true);
+
   function orderBoard(kitchenView) {
     const orders=latestOrders(kitchenView);
     const title=kitchenView?'廚房出餐':'前台結帳';
     const emptyText=kitchenView?'付款確認後，廚房訂單會顯示在這裡。':'客人送出訂單後會顯示在這裡。';
-    return pageTop(title,'最新訂單固定顯示在第一格，畫面保留最近 10 張。','<span class="pill">目前 ' + orders.length + ' / 10 張</span>') +
+    return pageTop(title,'最新訂單固定顯示在第一格，畫面保留最近 10 張。','<div class="actions"><button class="btn secondary small" type="button" data-order-audio aria-pressed="' + orderSoundEnabled + '">' + orderSoundLabel() + '</button> <span class="pill">目前 ' + orders.length + ' / 10 張</span></div>') +
       '<div class="truck-orders">' + (orders.length ? orders.map(o=>orderCard(o,kitchenView)).join('') : '<div class="panel empty truck-empty"><span class="empty-icon">🍲</span><h3>目前沒有訂單</h3>' + emptyText + '</div>') + '</div>';
   }
   cashier = () => orderBoard(false);
@@ -232,6 +372,7 @@
     try {
       if (path==='/cashier' || path==='/kitchen') {
         const result=await api('/api/board');
+        scanOrderAlerts(path,result.rows);
         if (JSON.stringify(result.rows)!==JSON.stringify(state.rows)) { state.rows=result.rows; if(!$('#modal').innerHTML) render(); }
       } else if (path==='/') {
         await refreshPickupStatus();
@@ -251,9 +392,12 @@
     const button=event.target.closest('[data-truck-delete]');
     if(!button)return;
     event.preventDefault();event.stopImmediatePropagation();
-    if(!confirm('移除這張訂單的前台與廚房顯示？訂單紀錄仍保留供報表查詢。'))return;
-    try { await api('/api/order/archive',{billId:button.dataset.truckDelete}); await refresh(); render(); }
-    catch(error){toast(error.message);}
+    modal('<h2>移除訂單</h2><p>從前台與廚房隱藏這張訂單，訂單紀錄仍可查詢。</p><div class="modal-actions"><button class="btn secondary" data-action="close">取消</button><button class="btn danger" id="truck-remove-confirm">確認移除</button></div>');
+    $('#truck-remove-confirm').onclick=async event=>{
+    event.currentTarget.disabled=true;
+    try { await api('/api/order/archive',{billId:button.dataset.truckDelete}); closeModal(); await refresh(); render(); }
+    catch(error){closeModal();toast(error.message);}
+    };
   }, true);
 
   const originalToast=toast;
