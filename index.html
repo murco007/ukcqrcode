@@ -77,6 +77,10 @@ body.guest-ordering .modal{width:100%;min-width:0}
 
 .preorder-summary-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:14px}.preorder-slots .table-card{min-width:0}.preorder-slots .num{font-size:24px}@media(max-width:600px){.preorder-slots{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .page-title-row{display:flex;align-items:center;gap:16px;flex-wrap:wrap}.page-title-row .btn{flex-shrink:0}
+
+.guest-layout{padding-top:0}
+.guest-layout>.categories{top:var(--app-header-height);z-index:30;padding:6px 0}
+.category-picker select{min-height:42px}
 </style><style>.truck-order .serve-line .note{font-size:16px;line-height:1.55;overflow-wrap:anywhere}</style></head><body><div id="app"><div class="loading">碗粿張點餐系統準備中…</div></div><div id="modal"></div><div id="toast" role="status"></div>
 <script src="./cloud.js?v=20261124-5"></script><script src="./qr.js"></script><script>
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
@@ -351,11 +355,7 @@ window.__startTruckApp=()=>{load();setInterval(refresh,2500)};
    window.addEventListener('message',function(e){if(e.source!==parent||!e.data||!e.data.ukcqrcodeReceiptResult)return;document.getElementById('receipt-status').textContent=e.data.message;});
   })();`;
   const styles='*{box-sizing:border-box}body{margin:0;padding:12px;background:#f7f8f5;color:#173c36;font:16px/1.5 sans-serif}.toolbar{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:0 auto 14px;max-width:900px}button,select,a.close-link{font:inherit;padding:12px;border:1px solid #d9e4dd;border-radius:10px;background:white;color:#164f46;cursor:pointer}a.close-link{display:inline-block;text-decoration:none}button.primary{background:#164f46;color:white}.help,#receipt-status{max-width:900px;margin:10px auto}.cp-paper{width:var(--paper-width,72mm);max-width:100%;margin:20px auto;background:white;padding:4mm;color:black;white-space:pre-wrap;overflow-wrap:anywhere;font:16px/1.5 sans-serif}.cp-heading{text-align:center;font-size:20px;font-weight:bold}.cp-ticket{font-size:28px;line-height:1.25;margin:5px 0}@media print{body{padding:0;background:white}.toolbar,.help,#receipt-status{display:none!important}.cp-paper{margin:0;padding:0;max-width:100%}.cp-paper div{break-inside:avoid}@page{margin:4mm}}';
-  frame.srcdoc='<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>'+styles+'
-.guest-layout{padding-top:0}
-.guest-layout>.categories{top:var(--app-header-height);z-index:30;padding:6px 0}
-.category-picker select{min-height:42px}
-</style></head><body><div class="toolbar"><a class="close-link" id="receipt-return" href="'+esc(siteHref(path))+'" target="_top">關閉並返回工作台</a><label>紙寬 <select id="receipt-width"><option value="72mm">80 mm 收據紙</option><option value="50mm">58 mm 收據紙</option><option value="180mm">A4</option></select></label><button type="button" class="primary" id="receipt-system">系統印表機列印</button><button type="button" id="receipt-usb">依列印設定直接列印</button>'+(allowed()?'<button type="button" id="receipt-apk">交由雲端 APK 列印</button>':'')+'</div><p class="help">請先在 Windows 安裝並試印 CP-Q1UN／PrinterPOS-80，再按「系統印表機列印」選擇它；若清單沒有，網站無法代為新增 Windows 印表機。</p><p id="receipt-status" role="status"></p>'+core.markup(data)+'<script>'+childCode+'<'+ '/script></body></html>';
+  frame.srcdoc='<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>'+styles+'</style></head><body><div class="toolbar"><a class="close-link" id="receipt-return" href="'+esc(siteHref(path))+'" target="_top">關閉並返回工作台</a><label>紙寬 <select id="receipt-width"><option value="72mm">80 mm 收據紙</option><option value="50mm">58 mm 收據紙</option><option value="180mm">A4</option></select></label><button type="button" class="primary" id="receipt-system">系統印表機列印</button><button type="button" id="receipt-usb">依列印設定直接列印</button>'+(allowed()?'<button type="button" id="receipt-apk">交由雲端 APK 列印</button>':'')+'</div><p class="help">請先在 Windows 安裝並試印 CP-Q1UN／PrinterPOS-80，再按「系統印表機列印」選擇它；若清單沒有，網站無法代為新增 Windows 印表機。</p><p id="receipt-status" role="status"></p>'+core.markup(data)+'<script>'+childCode+'<'+ '/script></body></html>';
   function respond(text){if(frame.contentWindow)frame.contentWindow.postMessage({ukcqrcodeReceiptResult:true,message:text},'*');}
   async function onMessage(event){
    if(event.source!==frame.contentWindow||!event.data||event.data.ukcqrcodeReceipt!==true)return;
